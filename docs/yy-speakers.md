@@ -10,9 +10,35 @@ Windows 接口按进程选择声音。YY 旧版 ActionScript SDK 1.19 公开了�
 
 参考 [Windows 进程回环](https://learn.microsoft.com/en-us/samples/microsoft/windows-classic-samples/applicationloopbackaudio-sample/) · [YY 录音接口](https://dl.open.yy.com/yydocs/YY-AS-Doc-1.19/yy/IAudio.html) · [YY 频道发言事件](https://dl.open.yy.com/yydocs/YY-AS-Doc-1.19/yy/IChannelMicList.html)
 
-## 优先验证发言状态
+## 发言事件的接入条件
 
-1. 先验证当前客户端和普通游戏频道是否允许接入 `IChannelMicList.SPEAKING_STATE_CHANGED`。旧文档中的 `uid` 标识成员，`speaking` 表示开始或停止说话。需要用两名队友轮流和同时发言，验证事件确实对应实际发言。仅有麦序名单或开麦权限时，不能确定谁正在说话。
+2027 年 1 月 1 日核对。当前版本通过 Windows 采集播放器的声音，用户直接使用现有 YY 账号即可。**建议先确认 PC YY 仍向个人开发者提供普通频道的发言事件，再决定是否申请开发者账号。**
+
+| 要确认的问题 | 查到的依据 |
+| --- | --- |
+| 事件代表什么 | 2013 年 12 月 16 日的 ActionScript SDK 1.19 将它定义为与成员名字旁的绿点同步的开始和停止事件。载荷含 `uid` 和布尔值 `speaking`，时间需由接收端记录。[事件定义及订阅示例](https://dl.open.yy.com/yydocs/YY-AS-Doc-1.19/yy/events/ChannelMicListEvent.html) |
+| 小队字幕能直接订阅吗 | 示例在 YY 应用里通过 `YY.instance.channel.micList` 注册监听器。旧版默认经网页中的 JavaScript SDK 调用。要让独立 EXE 使用它，还需要 YY 支持的应用运行环境和向本机转发事件的途径。[SDK 运行模式](https://dl.open.yy.com/yydocs/YY-AS-Doc-1.19/yy/IYY.html) · [频道入口](https://dl.open.yy.com/yydocs/YY-AS-Doc-1.19/yy/IChannel.html) |
+| 是否需要频道管理员 | 文档明确列出了控麦等操作的管理权限。发言事件条目未注明权限要求。普通成员在自由发言模式能否收到其他人的事件仍待实测。[频道模式和权限](https://dl.open.yy.com/yydocs/YY-AS-Doc-1.19/yy/IChannelMicList.html) |
+| 是否必须申请开发者账号或 AppID | 事件示例只覆盖应用加载后的订阅。旧站导航指向的开放平台本次访问失败，尚未查到当前个人申请、应用审核、AppID 或白名单要求。[YY 旧站服务导航](https://www.yy.com/ent/index/index.html) · [开放平台](https://open.yy.com/) |
+
+### 可直接发给 YY 客服的问题
+
+> 我在开发一个本地 OBS 小队字幕工具，想在 Windows 版 YY 的普通游戏子频道、自由发言模式下，只读取当前频道队友的发言开始和停止状态。现在是否有与旧版 ChannelMicListEvent.SPEAKING_STATE_CHANGED 等效的接口？个人开发者可以申请吗？是否需要开发者认证、AppID、白名单或频道 OW 授权？能由一个普通成员运行并将状态传给同机字幕程序吗？能否提供当前 SDK、测试入口或对接部门？
+
+PC YY 好友列表中打开「客服小秘书」，也可以通过官网提交问题。[YY 官方联系方式](https://v.yy.com/contact/zh)
+
+### 拿到测试入口后如何判断能否用于字幕
+
+1. 在独立测试频道，以普通成员身份先确认应用能读取客户端和 API 版本，再确认频道处于自由模式。旧文档 `getMicListMode()` 的返回说明写 `cid`，示例用 `mode`，以获准使用的 SDK 实际返回为准。
+2. 在应用里监听 `ChannelMicListEvent.SPEAKING_STATE_CHANGED`。旧版常量值为 `YY_MICLIST_SPEAKING_STATE_CHANGED`。只在内存记录本机单调时钟、成员代号与起止状态。用当前用户的 `uid` 排除自己。用户资料中的 `imId` 是展示用 YY 号，绑定用 `uid`。[用户信息字段](https://dl.open.yy.com/yydocs/YY-AS-Doc-1.19/yy/IUser.html)
+3. 两位队友依次说短句，随后同时说话。检查绿点亮灭与每个人的事件是否一一对应。切换子频道和断线重连时清空正在发言的集合，确认旧状态不会占用下一句。
+4. 检查当前 SDK 是否支持把事件交给同机字幕进程。接通后将 UID 绑定到队友槽位，复用 `app.py` 中的行位互换。先在控制台核对结果，再考虑用于直播。
+
+当前 `recognition.py` 至少需要 780 毫秒有效音频才会尝试声纹匹配。假设队友 A 用 400 毫秒说完「倒了」，字幕出字时 B 刚开始发言，按出字时的绿点就可能算到 B 头上。应对齐这 400 毫秒内的发言区间。若两个人在同一段里接话，整句归属仍有歧义。需单独记录转写成功率与正确分行率。
+
+## 发言状态与字幕的匹配策略
+
+1. 以每个人的发言起止事件判断这句话的候选成员。麦序名单和开麦权限只能说明谁有机会发言。
 2. 若事件无法使用，测试读取 YY 频道成员列表的发言绿灯。优先读取 Windows 辅助功能控件。一次实测只得到面板，未读到成员状态。下一步可在频道窗口可见时让用户框选三位队友的指示灯，仅在本机判断亮灭。窗口最小化、列表重排或滚动后若无法确认成员，暂停用灯分人，提示重新定位。
 3. 记录每个人的发言起止时间，排除自己。用轮流报点校准指示灯和音频的时间差。按整句语音区间匹配，避免出字时上一位已停、下一位刚开口造成串行。
 4. 整句只有一名已绑定队友发言时，直接把转写交给他。无人亮灯或事件丢失时沿用声纹。两人抢话时，一路混音无法可靠生成两路独立台词，归属不清的句子先留在控制台。发言状态推断结果不写入已保存的声纹。
