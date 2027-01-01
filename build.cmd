@@ -8,6 +8,7 @@ if not exist .pack\Scripts\python.exe (
 .pack\Scripts\python.exe app_version.py || exit /b 1
 .pack\Scripts\python.exe -m PyInstaller --clean --noconfirm --onefile --windowed --noupx ^
   --version-file build\windows-version.txt ^
+  --icon web\SquadCaptions.ico ^
   --name SquadCaptions --collect-all sherpa_onnx ^
   --add-data "web:web" --add-data "models\*.onnx:models" ^
   --add-data "models\asr\*.onnx:models\asr" --add-data "models\asr\tokens.txt:models\asr" app.py
