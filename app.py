@@ -11,6 +11,7 @@ import webbrowser
 
 from aiohttp import web
 
+from app_version import VERSION
 from audio import Capture, YY_PROCESS, list_devices
 from recognition import Models, ROOT
 
@@ -266,7 +267,7 @@ class Studio:
         self.lines = [line for line in self.lines if now - line["at"] < (7 if line["final"] else 4)]
         view = dict(names=self.names, lines=self.lines if self.output or not overlay else [])
         if not overlay:
-            view.update(phase=self.phase, devices=self.devices, selected=self.selected,
+            view.update(version=VERSION, phase=self.phase, devices=self.devices, selected=self.selected,
                         yyStatus=self.yy_status, yyReady=self.yy_ready,
                         profiles=list(self.profiles), enrolling=self.enrolling,
                         levels=self.levels, message=self.message, bindings=self.bindings,

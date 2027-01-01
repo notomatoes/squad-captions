@@ -79,6 +79,7 @@ code { overflow-wrap:anywhere }
   header { gap:8px; padding-bottom:16px }
   #status, button.primary { font-size:12px }
   h1 { font-size:18px }
+  #version { display:block }
 }
 html:has(.overlay),body.overlay { margin:0; background:transparent; overflow:hidden; height:100%; width:100% }
 .overlay { container-type:inline-size }

@@ -99,6 +99,7 @@ function show(next) {
     }
   }
   state = next;
+  el('version').textContent = state.version ? 'v' + state.version : '旧版服务';
   routeHint();
   const playing = live && state.output && !state.enrolling;
   const phases = {idle:'待机', loading:'加载模型', stopping:'正在停止', live:playing ? '正在播放' : '输出已暂停'};
@@ -158,6 +159,7 @@ function send(action, values = {}) {
 }
 
 function offline(message) {
+  el('version').textContent = '';
   el('status').textContent = message;
   el('status').classList.remove('live');
   document.querySelectorAll('main button, main select, main input').forEach(node => { node.disabled = true; });
