@@ -1,5 +1,6 @@
 const el = id => document.getElementById(id);
 const labels = ['我', '声纹 A', '声纹 B', '声纹 C'];
+const yyProcess = 'yy-process';
 let state;
 let deviceKey = '';
 let revision = 0;
@@ -63,7 +64,8 @@ function displayMember({row, name, position, train, forget}, i) {
   position.value = line;
   position.disabled = !known;
   train.textContent = recording ? '取消' : saved ? '重录' : '录入';
-  train.disabled = state.phase !== 'live' || !state.selected.yy || (!!state.enrolling && !recording);
+  const connected = state.selected.yy === yyProcess ? state.yyReady : !!state.selected.yy;
+  train.disabled = state.phase !== 'live' || !connected || (!!state.enrolling && !recording);
   forget.hidden = !known;
   forget.disabled = !!state.enrolling;
 }
@@ -71,6 +73,8 @@ function displayMember({row, name, position, train, forget}, i) {
 function routeHint() {
   if (!el('yy').value) {
     el('route').textContent = '当前仅采集我的麦克风。';
+  } else if (el('yy').value === yyProcess) {
+    el('route').textContent = state?.yyStatus || '只采集 YY，游戏和 YY 可以共用耳机。';
   } else if (/YY AI Speaker/i.test(el('yy').value)) {
     el('route').textContent = '在 YY 里把扬声器设为同一个设备。';
   } else {
@@ -85,14 +89,17 @@ function show(next) {
   if (key !== deviceKey || (live && state?.phase !== 'live')) {
     deviceKey = key;
     for (const source of ['mic', 'yy']) {
-      const options = next.devices[source].map(name => new Option(name.replace(' [Loopback]', ''), name));
+      const options = next.devices[source].map(name => {
+        const label = name === yyProcess ? '仅 YY 进程' : name.replace(' [Loopback]', '');
+        return new Option(label, name);
+      });
       const empty = source === 'yy' ? '关闭 · 仅识别我的麦克风' : '请选择设备';
       el(source).replaceChildren(new Option(empty, ''), ...options);
       el(source).value = next.selected[source] || '';
     }
-    routeHint();
   }
   state = next;
+  routeHint();
   const playing = live && state.output && !state.enrolling;
   const phases = {idle:'待机', loading:'加载模型', stopping:'正在停止', live:playing ? '正在播放' : '输出已暂停'};
   el('status').textContent = phases[state.phase];
@@ -112,7 +119,7 @@ function show(next) {
   if (state.enrolling) {
     el('help').textContent = '输出已暂停。请让 ' + labels[state.enrolling - 1] + ' 单独说 3 到 5 秒，再停一下。20 秒后自动取消。';
   } else if (live && !state.selected.yy) {
-    el('help').textContent = '要识别队友，先点「停止识别」，选择 YY 播放设备，再开始播放。';
+    el('help').textContent = '要识别队友，先点「停止识别」，选择队友音频来源，再开始播放。';
   } else {
     el('help').textContent = '让队友依次说话，按最近一句认人。给新声纹选行或填昵称后会自动保存，也可以手动录入。';
   }

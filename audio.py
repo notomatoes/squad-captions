@@ -1,6 +1,7 @@
 """WASAPI devices and bounded, single-worker capture. No audio is written to disk."""
 from contextlib import ExitStack
 import queue
+import sys
 import threading
 import time
 
@@ -9,6 +10,8 @@ import pyaudiowpatch as pa
 import soxr
 
 from recognition import Decoder, RATE, Voices
+
+YY_PROCESS = "yy-process"
 
 
 def devices(api):
@@ -23,6 +26,8 @@ def devices(api):
         if key == "mic" and index == host["defaultInputDevice"]:
             inputs[key].insert(0, inputs[key].pop())
     inputs["yy"].sort(key=lambda name: "yy ai speaker" not in name.lower())
+    if sys.getwindowsversion().build >= 20348:
+        inputs["yy"].insert(0, YY_PROCESS)
     return inputs
 
 
@@ -101,6 +106,75 @@ class Input:
         return True
 
 
+class YYProcessInput:
+    """Follow YY across restarts. Only the decoder thread touches the stream."""
+
+    def __init__(self, decoder, emit):
+        import capture_system_or_process_audio as capture_api
+
+        self.api = capture_api
+        self.decoder = decoder
+        self.emit = emit
+        self.converter = capture_api.OutputConverter(rate=RATE, channels=1, sample_format="f32")
+        self.stream = None
+        self.retry_at = self.last_meter = 0
+
+    def close(self):
+        if self.stream is not None:
+            stream, self.stream = self.stream, None
+            stream.stop()
+
+    def _wait(self, message):
+        self.close()
+        self.retry_at = time.monotonic() + 3
+        self.decoder.reset()
+        self.decoder.enrolling = 0
+        self.emit("level", ("yy", 0))
+        self.emit("yy_status", (False, message))
+        return False
+
+    def _connect(self):
+        roots = [p for p in self.api.processes(include_non_audio=True)
+                 if (p.name or "").lower() == "yy.exe"]
+        if not roots:
+            return self._wait("等待 YY 启动，麦克风仍在工作。")
+        if len(roots) > 1:
+            return self._wait("检测到多个 YY，请只保留一个客户端或切换到耳机回环。")
+        root = roots[0]
+        target = self.api.process(root.pid, scope="tree", start_time=root.process_start_time,
+                                  on_root_exit="stop")
+        self.stream = self.api.capture(target, output_converter=self.converter,
+                                       overflow="drop_oldest", silence_on_idle=True)
+        self.emit("yy_status", (True, "已连接 YY · 仅采集 YY 和子进程的声音。"))
+        return True
+
+    def pump(self):
+        now = time.monotonic()
+        if now < self.retry_at:
+            return False
+        try:
+            if self.stream is None:
+                return self._connect()
+            # Bound the wait so an idle YY cannot stall the microphone.
+            result = self.stream.read(frames=RATE // 50, timeout_ms=1)
+        except (OSError, RuntimeError, ValueError) as exc:
+            return self._wait(f"YY 连接失败，正在重试，可切换到耳机回环 · {exc}")
+        if result.failure or result.reason == self.api.PartialReason.FAILURE:
+            return self._wait("YY 音频中断，正在重连，可切换到耳机回环。")
+        if result.reason == self.api.PartialReason.EOF:
+            return self._wait("等待 YY 重新启动，麦克风仍在工作。")
+        if result.boundary_kind is not None:
+            self.decoder.reset()
+        for block in result.blocks:
+            samples = np.frombuffer(block, np.float32)
+            if samples.size and now - self.last_meter >= .08:
+                self.last_meter = now
+                level = min(1., float(np.sqrt(np.mean(samples ** 2))) * 10)
+                self.emit("level", ("yy", level))
+            self.decoder.feed(samples)
+        return result.frames > 0
+
+
 class Capture(threading.Thread):
     def __init__(self, models, selected, profiles, emit):
         super().__init__(name="wasapi", daemon=True)
@@ -119,7 +193,10 @@ class Capture(threading.Thread):
                 inputs = {}
                 for key, name in self.selected.items():
                     decoder = Decoder(self.models, key, self.voices, self.emit)
-                    source = Input(api, name, decoder, self.emit)
+                    if key == "yy" and name == YY_PROCESS:
+                        source = YYProcessInput(decoder, self.emit)
+                    else:
+                        source = Input(api, name, decoder, self.emit)
                     inputs[key] = source
                     stack.callback(source.close)
                 self.emit("started", None)

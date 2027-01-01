@@ -11,7 +11,7 @@ import webbrowser
 
 from aiohttp import web
 
-from audio import Capture, list_devices
+from audio import Capture, YY_PROCESS, list_devices
 from recognition import Models, ROOT
 
 WEB = ROOT / "web"
@@ -88,6 +88,8 @@ class Studio:
         self.message = ""
         self.enrolling = 0
         self.levels = {"mic": 0, "yy": 0}
+        self.yy_ready = False
+        self.yy_status = ""
         self.lines = []
         self.lock = asyncio.Lock()
         self.reset_selection()
@@ -166,6 +168,8 @@ class Studio:
             self.enrolling = 0
             self.message = data
             self.levels = {"mic": 0, "yy": 0}
+            self.yy_ready = False
+            self.yy_status = ""
             self.lines.clear()
             self.hud_lines.clear()
             return
@@ -173,6 +177,10 @@ class Studio:
             return
         if kind == "started":
             self.phase = "live"
+        elif kind == "yy_status":
+            self.yy_ready, self.yy_status = data
+            if not self.yy_ready:
+                self.enrolling = 0
         elif kind == "level":
             key, level = data
             self.levels[key] = round(level, 3)
@@ -180,7 +188,7 @@ class Studio:
             self.message = data
         elif kind == "timeout":
             self.enrolling = 0
-            self.message = "录入超时，请检查 YY 播放设备和电平"
+            self.message = "录入超时，请检查队友音频来源和电平"
         elif kind == "forgot":
             self.forgetting.difference_update(data)
         elif kind == "discovered":
@@ -259,6 +267,7 @@ class Studio:
         view = dict(names=self.names, lines=self.lines if self.output or not overlay else [])
         if not overlay:
             view.update(phase=self.phase, devices=self.devices, selected=self.selected,
+                        yyStatus=self.yy_status, yyReady=self.yy_ready,
                         profiles=list(self.profiles), enrolling=self.enrolling,
                         levels=self.levels, message=self.message, bindings=self.bindings,
                         discovered=list(self.discovered), recent=self.recent, output=self.output)
@@ -319,6 +328,8 @@ class Studio:
         elif action == "enroll" and self.phase == "live":
             if not self.selected["yy"]:
                 raise ValueError("请开启 YY 采集后再录入声纹")
+            if self.selected["yy"] == YY_PROCESS and not self.yy_ready:
+                raise ValueError("请等待 YY 连接后再录入声纹")
             slot = int(body["slot"])
             if slot not in (0, 2, 3, 4):
                 raise ValueError("无效的队员编号")
