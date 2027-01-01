@@ -55,7 +55,23 @@ footer .text,.legend,.size,.actions { color:var(--muted); font-size:13px }
 .position { color:var(--id); font-weight:600; border-left:3px solid currentColor }
 .position option { color:white; background:#15191c }
 .slot0 .position { color:#929aa6; border-left-color:#424850 }
-.member input { font-size:14px }
+.nickname { position:relative; min-width:0; font-size:14px }
+.nickname input { width:100%; padding-right:28px }
+.nickname::after { content:''; position:absolute; right:12px; top:15px; width:6px; height:6px;
+  border:solid var(--muted); border-width:0 1.5px 1.5px 0; transform:rotate(45deg); pointer-events:none }
+.nickname:focus-within input { outline:1px solid var(--accent) }
+.suggestions { position:absolute; z-index:2; top:calc(100% + 5px); width:100%; min-width:154px;
+  background:#23272e; border:1px solid #424850; padding:4px; border-radius:9px;
+  box-shadow:0 8px 24px #0006; max-height:184px; overflow-y:auto }
+.suggestions.above { top:auto; bottom:calc(100% + 5px) }
+.suggestions [role=option] { cursor:pointer; padding:7px 8px; border-radius:5px; overflow-wrap:anywhere }
+.suggestions [role=option]:hover, .suggestions [aria-selected=true] { color:var(--accent); background:#343b42 }
+.suggestions .stored::after { content:'声纹'; margin-left:8px; font-size:11px; color:var(--accent) }
+#library { margin-top:16px; border-top:1px solid var(--edge); padding-top:12px; font-size:14px }
+#library summary { cursor:pointer }
+#library p { margin:6px 0 }
+#reserve div { display:flex; justify-content:space-between; align-items:center; padding:4px 0 }
+#reserve button { font-size:13px; color:var(--muted) }
 .member :disabled { opacity:.5 }
 #help { margin-top:17px }
 .address { background:#111418; border:1px solid var(--edge); border-radius:9px; padding:6px 6px 6px 14px; margin-top:12px; justify-content:space-between }
@@ -75,7 +91,7 @@ code { overflow-wrap:anywhere }
   .member { grid-template-columns:1fr 104px; gap:12px }
   .member.labels { display:none }
   .position { grid-column:2; grid-row:1 }
-  .member input { grid-column:1; grid-row:2 }
+  .nickname { grid-column:1; grid-row:2 }
   header { gap:8px; padding-bottom:16px }
   #status, button.primary { font-size:12px }
   h1 { font-size:18px }

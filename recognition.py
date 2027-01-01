@@ -20,22 +20,32 @@ def normalized(x):
 class Voices:
     """Explicit profiles survive a restart. Automatic guesses last one session."""
 
-    def __init__(self, profiles, on_discovered=None):
+    def __init__(self, profiles, on_discovered=None, *, reserve=None, on_return=None):
         self.on_discovered = on_discovered
+        self.on_return = on_return
         self.temporary = {}
-        self.update(profiles)
+        self.update(profiles, reserve)
 
-    def update(self, profiles):
+    def update(self, profiles, reserve=None):
         self.fixed = {int(key): np.asarray(value, np.float32) for key, value in profiles.items()}
+        self.reserve = {name: np.asarray(value, np.float32) for name, value in (reserve or {}).items()}
         for key in self.fixed:
             self.temporary.pop(key, None)
 
     def identify(self, vector, *, learn):
         known = self.fixed | self.temporary
-        scores = sorted(((float(vector @ ref), slot) for slot, ref in known.items()), reverse=True)
+        # Score everyone together so a close match outside the squad also counts as ambiguous.
+        scores = [(float(vector @ ref), key) for key, ref in (known | self.reserve).items()]
+        scores.sort(key=lambda item: item[0], reverse=True)
         best, slot = scores[0] if scores else (-1, 0)
         second = scores[1][0] if len(scores) > 1 else -1
         if best >= .55 and best - second >= .075:
+            if isinstance(slot, str):
+                if not learn or not self.on_return or len(known) >= 3:
+                    return 0
+                target = next(i for i in (2, 3, 4) if i not in known)
+                self.on_return(target, slot)
+                return target
             if learn and slot in self.temporary and best >= .68:
                 self.temporary[slot] = normalized(.8 * known[slot] + .2 * vector)
             return slot

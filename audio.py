@@ -176,11 +176,13 @@ class YYProcessInput:
 
 
 class Capture(threading.Thread):
-    def __init__(self, models, selected, profiles, emit):
+    def __init__(self, models, selected, profiles, emit, reserve=None):
         super().__init__(name="wasapi", daemon=True)
         self.models = models
         self.selected = selected
-        self.voices = Voices(profiles, lambda slot, vector: emit("discovered", (slot, vector)))
+        self.voices = Voices(
+            profiles, lambda slot, vector: emit("discovered", (slot, vector)),
+            reserve=reserve, on_return=lambda slot, name: emit("returned", (slot, name)))
         self.emit = emit
         self.halt = threading.Event()
         self.commands = queue.SimpleQueue()
@@ -208,14 +210,14 @@ class Capture(threading.Thread):
                         if not mic_data:
                             self.halt.wait(.005)
                         continue
-                    if not self.commands.empty():
+                    while not self.commands.empty():
                         command, value = self.commands.get()
                         if command == "enroll":
                             yy.decoder.reset()
                             yy.decoder.enrolling = value
                             deadline = time.monotonic() + 20
                         elif command == "profiles":
-                            self.voices.update(value)
+                            self.voices.update(*value)
                         elif command == "forget":
                             yy.decoder.reset()
                             for slot in value:

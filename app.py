@@ -73,6 +73,13 @@ class Studio:
         self.settings = settings
         self.saved = json.loads(settings.read_text("utf-8")) if settings.exists() else {}
         self.names, self.bindings = read_team(self.saved)
+        # Named teammates outside the current squad can rejoin any free YY slot.
+        self.reserve = self.saved.get("reserve", {})
+        history = self.saved.get("nameHistory", [])
+        if not isinstance(history, list):
+            history = []
+        self.name_history = list(dict.fromkeys(
+            n.strip() for n in [*history, *self.names, *self.reserve] if isinstance(n, str) and n.strip()))
         self.profiles = self.saved.get("profiles", {})
         self.discovered = {}
         self.forgetting = set()
@@ -106,22 +113,40 @@ class Studio:
                     self.selected[key] = choices[0] if choices else ""
 
     def save(self):
-        document = dict(names=self.names, profiles=self.profiles, devices=self.selected,
+        document = dict(names=self.names, nameHistory=self.name_history,
+                        profiles=self.profiles, reserve=self.reserve, devices=self.selected,
                         layout=self.layout, bindings=self.bindings)
         temp = self.settings.with_suffix(".tmp")
         temp.write_text(json.dumps(document, ensure_ascii=False), "utf-8")
         os.replace(temp, self.settings)
 
-    def save_team(self, names, bindings, profiles):
-        old = self.names, self.bindings, self.profiles
+    def save_team(self, names, bindings, profiles, remember=(), reserve=None):
+        old = self.names, self.bindings, self.profiles, self.reserve
+        if reserve is not None:
+            self.reserve = reserve
+        history = self.name_history
+        self.name_history = list(dict.fromkeys(n for n in [*remember, *history] if n))
         self.names, self.bindings, self.profiles = names, bindings, profiles
         try:
             self.save()
         except OSError:
-            self.names, self.bindings, self.profiles = old
+            self.name_history = history
+            self.names, self.bindings, self.profiles, self.reserve = old
             raise
-        if profiles is not old[2] and self.capture and self.selected.get("yy"):
-            self.capture.commands.put(("profiles", profiles))
+        if (profiles is not old[2] or reserve is not None) and self.capture and self.selected.get("yy"):
+            self.capture.commands.put(("profiles", (profiles, self.reserve)))
+
+    def restore_voice(self, slot, name, row=None):
+        if (name not in self.reserve or slot in self.forgetting or str(slot) in self.profiles
+                or slot in self.discovered or self.enrolling):
+            raise ValueError("请选择空闲的队友位")
+        names = self.names.copy()
+        names[slot - 1] = name
+        bindings = self.bindings if row is None else rebind(self.bindings, slot, row)
+        reserve = self.reserve.copy()
+        profiles = {**self.profiles, str(slot): reserve.pop(name)}
+        self.save_team(names, bindings, profiles, [name], reserve)
+        self.message = f"已匹配 {name}，请确认字幕行位"
 
     def update_member(self, body):
         slot = body["slot"]
@@ -129,26 +154,43 @@ class Studio:
             raise ValueError("请重新选择队员")
         names = self.names.copy()
         bindings = self.bindings
+        remember = []
         if "name" in body:
             names[slot - 1] = str(body["name"]).strip()[:12]
+            if slot != 1 and names[slot - 1] in self.reserve:
+                if body.get("draft"):
+                    return
+                self.restore_voice(slot, names[slot - 1], body.get("row"))
+                return
+            # A pause while typing saves the current label, but only the final name goes in the menu.
+            if not body.get("draft"):
+                remember.append(names[slot - 1])
         if "row" in body:
             bindings = rebind(bindings, slot, body["row"])
         profiles = self.profiles
         if slot in self.discovered and (bindings[slot - 1] or names[slot - 1]):
             profiles = {**profiles, str(slot): self.discovered[slot]}
-        self.save_team(names, bindings, profiles)
+        self.save_team(names, bindings, profiles, remember)
         if str(slot) in profiles:
             self.discovered.pop(slot, None)
         self.message = ""
 
-    def forget(self, slots):
+    def forget(self, slots, *, keep=False):
         names, bindings = self.names.copy(), self.bindings.copy()
         profiles = self.profiles.copy()
+        reserve = self.reserve.copy()
         for slot in slots:
+            if keep:
+                name = names[slot - 1]
+                if not name or str(slot) not in profiles:
+                    raise ValueError("请先给已保存的声纹填写昵称")
+                if name in reserve:
+                    raise ValueError("已存在同名声纹，请换一个备注")
+                reserve[name] = profiles[str(slot)]
             profiles.pop(str(slot), None)
             names[slot - 1] = ""
             bindings[slot - 1] = 0
-        self.save_team(names, bindings, profiles)
+        self.save_team(names, bindings, profiles, reserve=reserve)
         for slot in slots:
             self.discovered.pop(slot, None)
             self.recent.pop(slot, None)
@@ -192,6 +234,11 @@ class Studio:
             self.message = "录入超时，请检查队友音频来源和电平"
         elif kind == "forgot":
             self.forgetting.difference_update(data)
+        elif kind == "returned":
+            try:
+                self.restore_voice(*data)
+            except (OSError, ValueError) as exc:
+                self.message = f"恢复声纹失败 · {exc}"
         elif kind == "discovered":
             slot, vector = data
             if slot not in self.forgetting and str(slot) not in self.profiles:
@@ -275,21 +322,30 @@ class Studio:
                     bindings=self.bindings, rowY=self.row_y)
         if not overlay:
             view.update(version=VERSION, phase=self.phase, devices=self.devices, selected=self.selected,
+                        nameHistory=self.name_history, reserve=list(self.reserve),
                         yyStatus=self.yy_status, yyReady=self.yy_ready,
                         profiles=list(self.profiles), enrolling=self.enrolling,
                         levels=self.levels, message=self.message,
                         discovered=list(self.discovered), recent=self.recent, output=self.output)
         return view
 
-    async def start(self, selected):
+    def select_devices(self, selected):
         if self.phase != "idle":
             raise ValueError("采集正在运行")
         if selected.get("mic") not in self.devices["mic"]:
             raise ValueError("请先选择麦克风")
         if selected.get("yy") and selected["yy"] not in self.devices["yy"]:
             raise ValueError("请重新选择 YY 输出")
+        previous = self.selected
         self.selected = {"mic": selected["mic"], "yy": selected.get("yy") or ""}
-        self.save()
+        try:
+            self.save()
+        except OSError:
+            self.selected = previous
+            raise
+
+    async def start(self, selected):
+        self.select_devices(selected)
         self.output = True
         self.phase = "loading"
         self.message = ""
@@ -302,7 +358,7 @@ class Studio:
                 loop.call_soon_threadsafe(self.report, kind, value)
 
             inputs = {key: name for key, name in self.selected.items() if name}
-            self.capture = Capture(self.models, inputs, self.profiles, send)
+            self.capture = Capture(self.models, inputs, self.profiles, send, self.reserve)
             self.capture.start()
         except Exception:
             self.phase = "idle"
@@ -313,6 +369,8 @@ class Studio:
         action = body.get("action")
         if action == "start":
             await self.start(body["selected"])
+        elif action == "devices":
+            self.select_devices(body["selected"])
         elif action == "stop":
             if self.capture:
                 self.phase = "stopping"
@@ -332,7 +390,8 @@ class Studio:
             names = body["names"]
             if not isinstance(names, list) or len(names) != 4:
                 raise ValueError("请填写四个名字")
-            self.save_team([str(n).strip()[:12] for n in names], self.bindings, self.profiles)
+            names = [str(n).strip()[:12] for n in names]
+            self.save_team(names, self.bindings, self.profiles, names)
         elif action == "enroll" and self.phase == "live":
             if not self.selected["yy"]:
                 raise ValueError("请开启 YY 采集后再录入声纹")
@@ -346,11 +405,16 @@ class Studio:
             self.lines.clear()
             self.hud_lines.clear()
             self.capture.commands.put(("enroll", slot))
-        elif action == "forget" and not self.enrolling:
+        elif action in ("forget", "leave") and not self.enrolling:
             slot = body["slot"]
             if type(slot) is not int or slot not in (2, 3, 4):
                 raise ValueError("请选择队友声纹")
-            self.forget([slot])
+            self.forget([slot], keep=action == "leave")
+        elif action == "deleteVoice" and not self.enrolling:
+            reserve = self.reserve.copy()
+            del reserve[body["name"]]
+            self.save_team(self.names, self.bindings, self.profiles, reserve=reserve)
+            self.message = ""
         elif action == "clear" and not self.enrolling:
             self.forget([2, 3, 4])
         else:

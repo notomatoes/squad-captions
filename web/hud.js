@@ -8,6 +8,9 @@ let view;
 let active;
 let dirty = false;
 let last = '';
+let timer;
+let saving = false;
+let revision = 0;
 
 const widths = edit ? rowPalette.map((_, index) => {
   const label = document.createElement('label');
@@ -18,6 +21,13 @@ const widths = edit ? rowPalette.map((_, index) => {
     if (!input.validity.valid) return;
     view.layout[index].width = input.valueAsNumber;
     change(index);
+  };
+  input.onblur = () => {
+    if (!input.validity.valid) {
+      input.value = view.layout[index].width;
+      hint.textContent = '行宽范围为 160～1920 px，已还原';
+    }
+    if (dirty) scheduleSave();
   };
   input.onkeydown = e => {
     if (e.key === 'Enter' && input.reportValidity()) input.blur();
@@ -51,7 +61,10 @@ const rows = rowPalette.map((_, index) => {
       active = {index, startX:e.clientX, startY:e.clientY,
                 resize:e.target === handle, width:e.target === edge, initial:{...view.layout[index]}};
     };
-    row.onlostpointercapture = () => { active = null; };
+    row.onlostpointercapture = () => {
+      active = null;
+      if (dirty) scheduleSave();
+    };
     row.onpointermove = e => {
       if (active?.index !== index || !row.hasPointerCapture(e.pointerId)) return;
       const dx = (e.clientX - active.startX) * 1920 / stage.clientWidth;
@@ -92,8 +105,14 @@ const rows = rowPalette.map((_, index) => {
   return row;
 });
 
-function change(index) {
+function scheduleSave() {
   dirty = true;
+  clearTimeout(timer);
+  if (!active) timer = setTimeout(() => saveLayout(), 450);
+}
+
+function change(index) {
+  scheduleSave();
   render(index);
   syncColors();
   const pos = view.layout[index];
@@ -151,12 +170,13 @@ function syncWidths() {
 new ResizeObserver(draw).observe(stage);
 
 async function update() {
+  const before = revision;
   try {
     const response = await fetch(edit ? '/hud/state?edit=1' : '/hud/state', {signal:AbortSignal.timeout(1800)});
     if (!response.ok) throw Error();
     const next = await response.json();
     const key = JSON.stringify(next);
-    if (key !== last && !dirty && !active && !widths.includes(document.activeElement)) {
+    if (before === revision && key !== last && !dirty && !active && !widths.includes(document.activeElement)) {
       view = next;
       last = key;
       syncWidths();
@@ -170,30 +190,41 @@ async function update() {
   setTimeout(update, edit ? 800 : 100);
 }
 document.getElementById('reset').onclick = () => {
-  if (!view) return;
+  if (!view || !confirm('恢复并保存四行字幕的默认布局？')) return;
   view.layout = view.defaults.map(pos => ({...pos}));
   syncWidths();
-  dirty = true;
+  scheduleSave();
   hint.textContent = '已恢复默认 · 待保存';
   draw();
 };
-document.getElementById('save').onclick = async () => {
-  if (!view || !widths.every(input => input.reportValidity())) return;
+async function saveLayout(manual = false) {
+  if (!view || saving || active || (!manual && !dirty)) return;
+  if (!widths.every(input => manual ? input.reportValidity() : input.validity.valid)) return;
+  clearTimeout(timer);
   const save = document.getElementById('save');
+  saving = true;
   save.disabled = true;
+  hint.textContent = '正在保存…';
   const body = JSON.stringify(view.layout);
   try {
-    const response = await fetch('/hud/layout',{method:'POST', headers:{'Content-Type':'application/json'}, body});
+    const response = await fetch('/hud/layout',{
+      method:'POST', keepalive:true, headers:{'Content-Type':'application/json'}, body
+    });
     if (!response.ok) throw Error();
+    revision++;
     if (body === JSON.stringify(view.layout)) {
       dirty = false;
       last = '';
-      hint.textContent = '布局已保存';
+      hint.textContent = manual ? '布局已保存' : '布局已自动保存';
     }
   } catch {
     hint.textContent = '保存失败，请重试';
   } finally {
+    saving = false;
     save.disabled = false;
+    if (body !== JSON.stringify(view.layout)) scheduleSave();
   }
-};
+}
+document.getElementById('save').onclick = () => saveLayout(true);
+if (edit) window.addEventListener('pagehide', () => saveLayout());
 update();

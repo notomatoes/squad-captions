@@ -30,7 +30,12 @@
       </div>
       <div id="team"></div>
       <p id="help"></p>
-      <div class="legend">昵称留空时，OBS 只显示字幕。更改自动保存。</div>
+      <div class="legend">点击昵称可选历史人名，留空只显示字幕。更改自动保存。</div>
+      <details id="library" hidden>
+        <summary></summary>
+        <p>队友单独说几秒话后，自动匹配到空位。也可在空位的昵称框里选回。</p>
+        <div id="reserve"></div>
+      </details>
     </section>
     <aside>
       <section>
@@ -56,7 +61,11 @@
 <template id="member">
   <div class="member">
     <div class="source"><strong></strong><small></small><div class="recent"></div></div>
-    <input maxlength="12" placeholder="不显示" autocomplete="off">
+    <div class="nickname">
+      <input maxlength="12" placeholder="不显示" autocomplete="off" role="combobox"
+             aria-autocomplete="list" aria-expanded="false" disabled>
+      <div class="suggestions" role="listbox" hidden></div>
+    </div>
     <select class="position">
       <option value="0">不显示</option><option value="1">第 1 行</option>
       <option value="2">第 2 行</option><option value="3">第 3 行</option><option value="4">第 4 行</option>
