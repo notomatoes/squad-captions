@@ -40,7 +40,7 @@ const members = labels.map((label, i) => {
   return {row, name, position, train, forget};
 });
 
-function displayMember({row, name, position, train, forget}, i) {
+function displayMember({row, name, position, train, forget}, i, colors) {
   const slot = i + 1;
   const saved = state.profiles.includes(String(slot));
   const detected = state.discovered.includes(slot);
@@ -49,6 +49,7 @@ function displayMember({row, name, position, train, forget}, i) {
   const recent = state.recent[slot];
   const line = state.bindings[i];
   row.className = 'member slot' + line;
+  row.style.setProperty('--id', colors[line]);
   const badge = row.querySelector('small');
   let status = detected ? '已识别' : '等待声音';
   if (saved) status = '已保存';
@@ -116,7 +117,8 @@ function show(next) {
   }
   el('notice').textContent = error || state.message;
   el('notice').hidden = !el('notice').textContent;
-  members.forEach(displayMember);
+  const colors = colorsByRow(state.rowY);
+  members.forEach((member, i) => displayMember(member, i, colors));
   if (state.enrolling) {
     el('help').textContent = '输出已暂停。请让 ' + labels[state.enrolling - 1] + ' 单独说 3 到 5 秒，再停一下。20 秒后自动取消。';
   } else if (live && !state.selected.yy) {

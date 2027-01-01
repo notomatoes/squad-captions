@@ -24,7 +24,7 @@ button { padding:8px 14px; border:none; background:#303946; color:white; font:in
   border-left:.17em solid var(--color); font-weight:650; white-space:nowrap; line-height:1.25 }
 .row[hidden] { display:none }
 .row b:empty { display:none }
-.words { min-width:0; overflow:hidden; white-space:pre; text-shadow:0 1px 2px #000 }
+.words { color:var(--color); min-width:0; overflow:hidden; white-space:pre; text-shadow:0 1px 2px #000 }
 .row b { color:var(--color); font-size:.85em; flex:none; white-space:nowrap; max-width:min(8em,40%); overflow:hidden; text-overflow:ellipsis }
 .edit .row { cursor:move; touch-action:none; padding-right:.95em }
 .edit .row:hover, .edit .row:focus { outline:1px solid var(--color); z-index:1 }

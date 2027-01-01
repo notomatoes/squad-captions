@@ -244,6 +244,11 @@ class Studio:
                     oldest = next(i for i, row in enumerate(self.lines) if row["final"])
                     self.lines.pop(oldest)
 
+    @property
+    def row_y(self):
+        # Include empty rows so a silent or unassigned teammate keeps their position.
+        return [min(row["y"], 1080 - 30.4 * row["scale"]) for row in self.layout]
+
     def hud(self, editing=False):
         now = time.monotonic()
         texts = []
@@ -260,17 +265,19 @@ class Studio:
                 if position:
                     labels[position - 1] += " · " + (self.names[i] or MEMBERS[i])
             return dict(layout=self.layout, names=labels, defaults=HUD_DEFAULTS, examples=HUD_EXAMPLES)
-        return dict(layout=positions, names=self.names, texts=texts, phase=self.phase, bindings=self.bindings)
+        return dict(layout=positions, names=self.names, texts=texts, phase=self.phase,
+                    bindings=self.bindings, rowY=self.row_y)
 
     def snapshot(self, overlay=False):
         now = time.monotonic()
         self.lines = [line for line in self.lines if now - line["at"] < (7 if line["final"] else 4)]
-        view = dict(names=self.names, lines=self.lines if self.output or not overlay else [])
+        view = dict(names=self.names, lines=self.lines if self.output or not overlay else [],
+                    bindings=self.bindings, rowY=self.row_y)
         if not overlay:
             view.update(version=VERSION, phase=self.phase, devices=self.devices, selected=self.selected,
                         yyStatus=self.yy_status, yyReady=self.yy_ready,
                         profiles=list(self.profiles), enrolling=self.enrolling,
-                        levels=self.levels, message=self.message, bindings=self.bindings,
+                        levels=self.levels, message=self.message,
                         discovered=list(self.discovered), recent=self.recent, output=self.output)
         return view
 

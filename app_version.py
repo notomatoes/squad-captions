@@ -1,7 +1,7 @@
 """Release version shared by the running server and the Windows executable."""
 from pathlib import Path
 
-VERSION = "1.0.0"
+VERSION = "1.0.1"
 
 
 if __name__ == "__main__":

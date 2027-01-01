@@ -83,11 +83,6 @@ code { overflow-wrap:anywhere }
 }
 html:has(.overlay),body.overlay { margin:0; background:transparent; overflow:hidden; height:100%; width:100% }
 .overlay { container-type:inline-size }
-.slot0 { --id:#dce3ec }
-.slot1 { --id:#b0ed81 }
-.slot2 { --id:#84d6ff }
-.slot3 { --id:#ffd074 }
-.slot4 { --id:#d4adff }
 #lines {
   position:absolute; inset:0; padding:1.15cqw; display:flex; flex-direction:column;
   gap:.8cqw; align-items:flex-start; justify-content:flex-start; overflow:hidden;

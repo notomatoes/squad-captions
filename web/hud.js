@@ -1,7 +1,6 @@
 const stage = document.querySelector('main');
 const hint = document.getElementById('hint');
 const edit = new URLSearchParams(location.search).get('edit') === '1';
-const colors = ['#b0ed81', '#84d6ff', '#ffd074', '#d4adff'];
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(v, hi));
 document.body.classList.toggle('edit', edit);
 document.querySelector('header').hidden = !edit;
@@ -10,9 +9,8 @@ let active;
 let dirty = false;
 let last = '';
 
-const widths = edit ? colors.map((color, index) => {
+const widths = edit ? rowPalette.map((_, index) => {
   const label = document.createElement('label');
-  label.style.color = color;
   label.textContent = '第 ' + (index + 1) + ' 行';
   const input = document.createElement('input');
   Object.assign(input, {type:'number', min:160, max:1920, required:true, disabled:true});
@@ -33,10 +31,9 @@ const widths = edit ? colors.map((color, index) => {
   return input;
 }) : [];
 
-const rows = colors.map((color, index) => {
+const rows = rowPalette.map((_, index) => {
   const row = document.createElement('div');
   row.className = 'row';
-  row.style.setProperty('--color', color);
   row.innerHTML = '<b></b><span class="words"></span>';
   if (edit) {
     row.tabIndex = 0;
@@ -98,6 +95,7 @@ const rows = colors.map((color, index) => {
 function change(index) {
   dirty = true;
   render(index);
+  syncColors();
   const pos = view.layout[index];
   const width = Math.min(pos.width, Math.floor(1920 - pos.x));
   const clipped = width < pos.width ? '（已到画面右边缘）' : '';
@@ -108,7 +106,6 @@ function change(index) {
 function render(i) {
   const pos = view.layout[i];
   const row = rows[i];
-  row.style.setProperty('--color', colors[edit ? i : (view.bindings[i] || 1) - 1]);
   const message = edit ? view.examples[i] : view.texts[i];
   row.hidden = !message;
   if (!message) return;
@@ -131,8 +128,19 @@ function render(i) {
   words.scrollTo({left:words.scrollWidth, behavior:edit ? 'instant' : 'smooth'});
 }
 
+function syncColors() {
+  const colors = colorsByRow(edit ? view.layout.map(pos => pos.y) : view.rowY);
+  rows.forEach((row, i) => {
+    const color = colors[edit ? i + 1 : view.bindings[i]];
+    row.style.setProperty('--color', color);
+    if (edit) widths[i].parentElement.style.color = color;
+  });
+}
+
 function draw() {
-  if (view) rows.forEach((row, i) => render(i));
+  if (!view) return;
+  rows.forEach((row, i) => render(i));
+  syncColors();
 }
 function syncWidths() {
   widths.forEach((input, i) => {
