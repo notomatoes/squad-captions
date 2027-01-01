@@ -1,0 +1,29 @@
+# Local identities, voice embeddings and device settings
+settings.json
+settings.tmp
+*.log
+*.wav
+*.flac
+*.mp3
+*.m4a
+.env
+.env.*
+
+# Model weights and downloaded archives
+models/
+*.onnx
+*.tar.bz2
+
+# Python, PyInstaller and editor files
+__pycache__/
+*.py[cod]
+.venv/
+.pack/
+.buildenv/
+build/
+dist/
+*.spec
+*.exe
+.DS_Store
+.vscode/
+.idea/

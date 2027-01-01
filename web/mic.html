@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>麦克风测试 · 小队字幕</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/mic.css">
+  <script defer src="/mic.js"></script>
+</head>
+<body>
+  <header>
+    <div class="brand"><i aria-hidden="true"></i><h1>麦克风测试</h1></div>
+    <div class="controls">
+      <select id="device" aria-label="选择麦克风" disabled><option>读取麦克风…</option></select>
+      <button id="refresh" title="刷新设备" aria-label="刷新设备">↻</button>
+      <button id="toggle" disabled>开始测试</button>
+    </div>
+  </header>
+  <main>
+    <section class="monitor" aria-label="实时音量">
+      <div class="label"><span id="status" role="status">等待开始</span><span class="value"><strong id="level">−∞</strong> dBFS</span></div>
+      <canvas id="wave" aria-label="最近六秒的麦克风电平曲线"></canvas>
+      <div class="axis" aria-hidden="true"><span>−6 秒</span><span>−4 秒</span><span>−2 秒</span><span>现在</span></div>
+    </section>
+    <section class="transcript" aria-label="实时文字">
+      <div class="label"><span>实时文字</span><button id="clear" disabled>清空</button></div>
+      <div id="words" role="log" aria-live="polite"><span id="done"></span><span id="draft"></span></div>
+    </section>
+  </main>
+</body>
+</html>

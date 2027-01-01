@@ -1,0 +1,34 @@
+* { box-sizing: border-box }
+html, body { margin:0; width:100%; height:100%; overflow:hidden; background:transparent; color:white;
+  font-family:"Microsoft YaHei UI","PingFang SC",system-ui,sans-serif; user-select:none }
+main { position:absolute; inset:0; overflow:hidden }
+.edit { background:#0b1017; display:grid; place-items:center }
+.edit main { position:relative; width:min(100vw,177.7778vh); aspect-ratio:16/9; background-color:#19212c;
+  background-image:linear-gradient(#ffffff07 1px, transparent 1px),linear-gradient(90deg,#ffffff07 1px, transparent 1px);
+  background-size: 5% 8.888889%; box-shadow:inset 0 0 0 1px #3c434e }
+header:not([hidden]) { position:fixed; top:12px; left:50%; transform:translateX(-50%); display:flex;
+  z-index:3; width:max-content; max-width:96vw; flex-wrap:wrap; justify-content:center;
+  align-items:center; gap:10px 16px; font-size:14px; padding:12px 16px; background:#10151cf5; border-radius:10px;
+  box-shadow:0 4px 20px #0003; white-space:nowrap }
+#hint { color:#c1cad4; font-size:13px; flex-basis:100%; text-align:center; white-space:normal }
+#widths { display:grid; grid-template-columns:repeat(4,auto); gap:12px }
+label { display:flex; align-items:center; gap:6px; font-size:13px }
+input { color-scheme:dark; color:white; background:#1e2632; border:1px solid #424d5b;
+  font:inherit; width:68px; padding:7px 4px 7px 8px; border-radius:6px }
+input:focus { outline:1px solid #a8e881 }
+input:invalid { border-color:#ff9f9f }
+button { padding:8px 14px; border:none; background:#303946; color:white; font:inherit; border-radius:6px; cursor:pointer }
+#save { background:#a8e881; color:#132013; font-weight:700 }
+.row { position:absolute; display:flex; width:max-content; max-width:100%; align-items:center; gap:.4em;
+  background:rgba(12,16,21,.84); padding:0 .48em; height:1.6em; border-radius:.29em;
+  border-left:.17em solid var(--color); font-weight:650; white-space:nowrap; line-height:1.25 }
+.row[hidden] { display:none }
+.row b:empty { display:none }
+.words { min-width:0; overflow:hidden; white-space:pre; text-shadow:0 1px 2px #000 }
+.row b { color:var(--color); font-size:.85em; flex:none; white-space:nowrap; max-width:min(8em,40%); overflow:hidden; text-overflow:ellipsis }
+.edit .row { cursor:move; touch-action:none; padding-right:.95em }
+.edit .row:hover, .edit .row:focus { outline:1px solid var(--color); z-index:1 }
+.resize,.edge { position:absolute; right:0; color:var(--color) }
+.resize { bottom:0; cursor:nwse-resize; font-size:.75em; line-height:1 }
+.edge { top:0; height:55%; width:1em; cursor:ew-resize; border-right:3px solid currentColor }
+@media(max-width:620px) { #widths { grid-template-columns:repeat(2,auto) } }

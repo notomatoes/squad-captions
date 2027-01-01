@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>小队字幕 · OBS</title>
+  <link rel="stylesheet" href="/ui/style.css">
+  <script defer src="/ui/control.js"></script>
+</head>
+<body>
+<main>
+  <header>
+    <div class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+    <h1>小队字幕</h1>
+    <span id="status" role="status">连接中</span>
+    <button id="play" class="primary" disabled>开始播放</button>
+  </header>
+  <p id="notice" hidden role="status"></p>
+  <div class="columns">
+    <section class="roster">
+      <div class="heading">
+        <h2>本局行位</h2>
+        <a href="/hud?edit=1" target="_blank" rel="noopener">位置、字号和行宽 ↗</a>
+      </div>
+      <p>按游戏里从上到下的顺序选行。选中已占用的行，两人自动互换。</p>
+      <div class="member labels" aria-hidden="true">
+        <span>声音来源 / 最近一句</span><span>昵称（可选）</span><span>字幕位置</span><span>声纹管理</span>
+      </div>
+      <div id="team"></div>
+      <p id="help"></p>
+      <div class="legend">昵称留空时，OBS 只显示字幕。更改自动保存。</div>
+    </section>
+    <aside>
+      <section>
+        <div class="heading">
+          <h2>音频输入</h2>
+          <button id="deviceAction" class="text" disabled>刷新设备</button>
+        </div>
+        <div class="field"><label for="mic">我的麦克风</label><meter id="mic-level" min="0" max="1" value="0"></meter></div>
+        <select id="mic" disabled></select>
+        <div class="field"><label for="yy">YY 播放设备</label><meter id="yy-level" min="0" max="1" value="0"></meter></div>
+        <select id="yy" disabled></select>
+        <p id="route"></p>
+      </section>
+      <section>
+        <div class="heading"><h2>OBS 浏览器源</h2><span class="size">1920 × 1080</span></div>
+        <div class="address"><code id="url"></code><button class="text" id="copy">复制</button></div>
+        <p>播放时仅向 OBS 输出透明字幕。关闭配置页后服务继续运行。</p>
+      </section>
+    </aside>
+  </div>
+  <footer><span>本机识别 · 声纹保存在本机</span><button class="text" id="quit">退出服务</button></footer>
+</main>
+<template id="member">
+  <div class="member">
+    <div class="source"><strong></strong><small></small><div class="recent"></div></div>
+    <input maxlength="12" placeholder="不显示" autocomplete="off">
+    <select class="position">
+      <option value="0">不显示</option><option value="1">第 1 行</option>
+      <option value="2">第 2 行</option><option value="3">第 3 行</option><option value="4">第 4 行</option>
+    </select>
+    <div class="actions"><button class="train">录入</button><button class="forget" hidden>清除</button></div>
+  </div>
+</template>
+</body>
+</html>
